@@ -153,66 +153,31 @@ idf.py build flash monitor
 
 ## 5.1. Helper
 
-Create an *input select* helper called `input_select.heater_control`, with 4 options (`CONFORT`, `ECO`, `H-GEL`, `STOP`).
+Create an *input select* helper called `input_select.heater_control`, with 4 options (`CONFORT`, `ECO`, `HORS_GEL`, `STOP`).
 
 ## 5.2. Automation
 
 Create an automation that triggers the MQTT messages:
 ```yaml
 alias: MQTT Heater Control
-description: "MQTT messages sent when changing heater mode"
+description: Publish state changes of any heater
 triggers:
   - entity_id:
-      - input_select.heater_control
+      - input_select.living_room_heater
+      - input_select.bedroom_heater
+      - input_select.office_heater
+      - input_select.bathroom_heater
     trigger: state
 actions:
-  - choose:
-      - conditions:
-          - condition: state
-            entity_id: input_select.heater_control
-            state: CONFORT
-        sequence:
-          - action: mqtt.publish
-            metadata: {}
-            data:
-              topic: heater-control
-              payload: confort
-      - conditions:
-          - condition: state
-            entity_id: input_select.heater_control
-            state: ECO
-        sequence:
-          - action: mqtt.publish
-            metadata: {}
-            data:
-              topic: heater-control
-              payload: eco
-      - conditions:
-          - condition: state
-            entity_id: input_select.heater_control
-            state: H-GEL
-        sequence:
-          - action: mqtt.publish
-            metadata: {}
-            data:
-              topic: heater-control
-              payload: hgel
-      - conditions:
-          - condition: state
-            entity_id: input_select.heater_control
-            state: STOP
-        sequence:
-          - action: mqtt.publish
-            metadata: {}
-            data:
-              topic: heater-control
-              payload: stop
+  - data:
+      topic: |
+        heater_control/{{ trigger.entity_id.split('.')[-1] }}
+      payload: |
+        {{ trigger.to_state.state | lower }}
+    action: mqtt.publish
 ```
 
 *notes:*
-
-- The `state` must match the options set in the helper.
-- The `payload` key is the mqtt message being sent. It can be whatever you want, but make sure the firmware uses the same.
 
 ## 5.3. Dashboard card
 
@@ -223,135 +188,151 @@ Create a card that will display 4 buttons, which will trigger the input select c
 Notes:
 - This example uses `custom:button-card` which must be downloaded first. If you want a simpler option, you can create a simple dropdown.
 
+### 5.3.1. Button Card Templates
+
+First, we need to create the template in Dashboard UI. This prevent a lot of duplication, as we will need it for each radiator.
+Go to your dashboard, the click *Edit* > *Raw Configuration Editor*.
+Paste the following snippet at the top. Modify the colors and style according to your needs.
+
 ```yaml
-type: horizontal-stack
-cards:
-  - type: custom:button-card
-    entity: input_select.heater_control
-    name: CONFORT
-    icon: mdi:radiator
-    color_type: icon
+button_card_templates:
+  heater_mode_button_base:
+    show_name: false
+    show_state: false
     styles:
-      name:
-        - padding-top: 5px
       card:
-        - color: "#ffa758"
-          background-color: "#ffa75820"
-          border-color: "#ffa758"
-          border-width: 2px
+        - padding: 8px
+        - height: 48px
+        - border-radius: 12px
       icon:
-        - color: "#ffa758"
+        - width: 26px
+        - height: 26px
     tap_action:
       action: call-service
       service: input_select.select_option
-      target:
-        entity_id:
-          - input_select.heater_control
-      data:
-        option: CONFORT
+  heater_btn_confort:
+    template: heater_mode_button_base
+    icon: mdi:radiator
+    variables:
+      mode_name: CONFORT
+    styles:
+      icon:
+        - color: var(--orange-color)
     state:
       - value: CONFORT
         styles:
           card:
-            - color: white
-              background-color: "#ffa758"
-              border-color: "#ffa758"
+            - background-color: var(--orange-color)
           icon:
             - color: white
-  - type: custom:button-card
-    entity: input_select.heater_control
-    name: ECO
+  heater_btn_eco:
+    template: heater_mode_button_base
     icon: mdi:power-sleep
-    color_type: icon
+    variables:
+      mode_name: ECO
     styles:
-      name:
-        - padding-top: 5px
-      card:
-        - color: "#3359b0"
-          background-color: "#3359b020"
-          border-color: "#3359b0"
-          border-width: 2px
       icon:
-        - color: "#3359b0"
-    tap_action:
-      action: call-service
-      service: input_select.select_option
-      target:
-        entity_id:
-          - input_select.heater_control
-      data:
-        option: ECO
+        - color: var(--blue-color)
     state:
       - value: ECO
         styles:
           card:
-            - color: white
-              background-color: "#3359b0"
-              border-color: "#3359b0"
+            - background-color: var(--blue-color)
           icon:
             - color: white
-  - type: custom:button-card
-    entity: input_select.heater_control
-    name: H-GEL
+  heater_btn_hgel:
+    template: heater_mode_button_base
     icon: mdi:weather-hail
-    color_type: icon
+    variables:
+      mode_name: HORS_GEL
     styles:
-      name:
-        - padding-top: 5px
-      card:
-        - color: "#78d0de"
-          background-color: "#78d0de20"
-          border-color: "#78d0de"
-          border-width: 2px
       icon:
-        - color: "#78d0de"
-    tap_action:
-      action: call-service
-      service: input_select.select_option
-      target:
-        entity_id:
-          - input_select.heater_control
-      data:
-        option: H-GEL
+        - color: var(--light-blue-color)
     state:
-      - value: H-GEL
+      - value: HORS_GEL
         styles:
           card:
-            - color: white
-              background-color: "#78d0de"
-              border-color: "#78d0de"
+            - background-color: var(--light-blue-color)
           icon:
             - color: white
-  - type: custom:button-card
-    entity: input_select.heater_control
-    name: STOP
-    icon: mdi:radiator-disabled
-    color_type: icon
+  heater_btn_stop:
+    template: heater_mode_button_base
+    icon: mdi:radiator-off
+    variables:
+      mode_name: STOP
     styles:
-      name:
-        - padding-top: 5px
-      card:
-        - color: "#818b94"
-          background-color: "#818b9420"
-          border-color: "#818b94"
-          border-width: 2px
       icon:
-        - color: "#818b94"
-    tap_action:
-      action: call-service
-      service: input_select.select_option
-      target:
-        entity_id:
-          - input_select.heater_control
-      data:
-        option: STOP
+        - color: var(--grey-color)
     state:
       - value: STOP
         styles:
           card:
-            - color: white
-              background-color: "#818b94"
-              border-color: "#818b94"
+            - background-color: var(--grey-color)
           icon:
             - color: white
+```
+
+Then we will create the cards.
+
+```yaml
+type: vertical-stack
+cards:
+  - type: tile
+    entity: input_select.bedroom_heater
+    features_position: bottom
+    vertical: false
+    color: deep-orange
+    name: Heater
+    hide_state: false
+    state_content:
+      - state
+      - last_changed
+    grid_options:
+      columns: full
+    tap_action:
+      action: none
+    icon_tap_action:
+      action: more-info
+  - type: horizontal-stack
+    cards:
+      - type: custom:button-card
+        template: heater_btn_confort
+        entity: input_select.bedroom_heater
+        tap_action:
+          action: call-service
+          service: input_select.select_option
+          target:
+            entity_id: input_select.bedroom_heater
+          data:
+            option: CONFORT
+      - type: custom:button-card
+        template: heater_btn_eco
+        entity: input_select.bedroom_heater
+        tap_action:
+          action: call-service
+          service: input_select.select_option
+          target:
+            entity_id: input_select.bedroom_heater
+          data:
+            option: ECO
+      - type: custom:button-card
+        template: heater_btn_hgel
+        entity: input_select.bedroom_heater
+        tap_action:
+          action: call-service
+          service: input_select.select_option
+          target:
+            entity_id: input_select.bedroom_heater
+          data:
+            option: HORS_GEL
+      - type: custom:button-card
+        template: heater_btn_stop
+        entity: input_select.bedroom_heater
+        tap_action:
+          action: call-service
+          service: input_select.select_option
+          target:
+            entity_id: input_select.bedroom_heater
+          data:
+            option: STOP
 ```
